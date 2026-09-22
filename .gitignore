@@ -1,0 +1,41 @@
+# Java
+*.class
+*.jar
+
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# VS Code
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment / secrets
+.env
+.env.*
+application-local.properties
+
+# Temporary files
+*.tmp
+*.temp
+
+# Spring Boot generated files
+spring-boot-starter-parent/
