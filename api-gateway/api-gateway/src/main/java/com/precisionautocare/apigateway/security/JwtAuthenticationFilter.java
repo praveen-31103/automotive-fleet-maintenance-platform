@@ -1,13 +1,16 @@
+
 package com.precisionautocare.apigateway.security;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -47,6 +50,7 @@ public class JwtAuthenticationFilter
 
         String path = request.getRequestURI();
 
+        // Authentication endpoints are public.
         if (path.startsWith("/api/auth/")) {
             filterChain.doFilter(request, response);
             return;
@@ -69,9 +73,12 @@ public class JwtAuthenticationFilter
             return;
         }
 
-        String token =
-                authorizationHeader.substring(7);
+        String token = authorizationHeader.substring(7);
 
+        final String username;
+        final String role;
+
+        // Validate and extract JWT claims.
         try {
 
             Claims claims = Jwts.parser()
@@ -80,109 +87,16 @@ public class JwtAuthenticationFilter
                     .parseSignedClaims(token)
                     .getPayload();
 
-            String username =
-                    claims.getSubject();
+            username = claims.getSubject();
+            role = claims.get("role", String.class);
 
-            String role =
-                    claims.get("role", String.class);
+            if (username == null || username.isBlank()
+                    || role == null || role.isBlank()) {
 
-            request.setAttribute(
-                    "username",
-                    username
-            );
-
-            request.setAttribute(
-                    "role",
-                    role
-            );
-
-            System.out.println(
-                    "Authenticated user: "
-                            + username
-                            + " | Role: "
-                            + role
-            );
-
-            HttpServletRequest wrappedRequest =
-                    new HttpServletRequestWrapper(request) {
-
-                        @Override
-                        public String getHeader(
-                                String name) {
-
-                            if ("X-Authenticated-Username"
-                                    .equalsIgnoreCase(name)) {
-
-                                return username;
-                            }
-
-                            if ("X-Authenticated-Role"
-                                    .equalsIgnoreCase(name)) {
-
-                                return role;
-                            }
-
-                            return super.getHeader(name);
-                        }
-
-                        @Override
-                        public Enumeration<String> getHeaders(
-                                String name) {
-
-                            if ("X-Authenticated-Username"
-                                    .equalsIgnoreCase(name)) {
-
-                                return Collections.enumeration(
-                                        List.of(username)
-                                );
-                            }
-
-                            if ("X-Authenticated-Role"
-                                    .equalsIgnoreCase(name)) {
-
-                                return Collections.enumeration(
-                                        List.of(role)
-                                );
-                            }
-
-                            return super.getHeaders(name);
-                        }
-
-                        @Override
-                        public Enumeration<String> getHeaderNames() {
-
-                            Set<String> headers =
-                                    new HashSet<>();
-
-                            Enumeration<String>
-                                    existingHeaders =
-                                    super.getHeaderNames();
-
-                            while (existingHeaders.hasMoreElements()) {
-
-                                headers.add(
-                                        existingHeaders.nextElement()
-                                );
-                            }
-
-                            headers.add(
-                                    "X-Authenticated-Username"
-                            );
-
-                            headers.add(
-                                    "X-Authenticated-Role"
-                            );
-
-                            return Collections.enumeration(
-                                    headers
-                            );
-                        }
-                    };
-
-            filterChain.doFilter(
-                    wrappedRequest,
-                    response
-            );
+                throw new IllegalArgumentException(
+                        "Required JWT claims are missing"
+                );
+            }
 
         } catch (Exception e) {
 
@@ -193,6 +107,70 @@ public class JwtAuthenticationFilter
             response.getWriter().write(
                     "Invalid or expired JWT token"
             );
+
+            return;
         }
+
+        // Forward verified identity to downstream services.
+        HttpServletRequest wrappedRequest =
+                new HttpServletRequestWrapper(request) {
+
+                    @Override
+                    public String getHeader(String name) {
+
+                        if ("X-Authenticated-Username"
+                                .equalsIgnoreCase(name)) {
+                            return username;
+                        }
+
+                        if ("X-Authenticated-Role"
+                                .equalsIgnoreCase(name)) {
+                            return role;
+                        }
+
+                        return super.getHeader(name);
+                    }
+
+                    @Override
+                    public Enumeration<String> getHeaders(String name) {
+
+                        if ("X-Authenticated-Username"
+                                .equalsIgnoreCase(name)) {
+                            return Collections.enumeration(
+                                    List.of(username)
+                            );
+                        }
+
+                        if ("X-Authenticated-Role"
+                                .equalsIgnoreCase(name)) {
+                            return Collections.enumeration(
+                                    List.of(role)
+                            );
+                        }
+
+                        return super.getHeaders(name);
+                    }
+
+                    @Override
+                    public Enumeration<String> getHeaderNames() {
+
+                        Set<String> headers = new HashSet<>();
+
+                        Enumeration<String> existingHeaders =
+                                super.getHeaderNames();
+
+                        while (existingHeaders.hasMoreElements()) {
+                            headers.add(existingHeaders.nextElement());
+                        }
+
+                        headers.add("X-Authenticated-Username");
+                        headers.add("X-Authenticated-Role");
+
+                        return Collections.enumeration(headers);
+                    }
+                };
+
+        // Keep downstream exceptions outside the JWT parsing catch.
+        filterChain.doFilter(wrappedRequest, response);
     }
 }

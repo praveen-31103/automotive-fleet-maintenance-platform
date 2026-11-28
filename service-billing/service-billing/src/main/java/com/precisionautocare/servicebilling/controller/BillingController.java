@@ -1,10 +1,14 @@
+
 package com.precisionautocare.servicebilling.controller;
 
 import com.precisionautocare.servicebilling.Billing;
 import com.precisionautocare.servicebilling.service.BillingService;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/billings")
@@ -29,6 +33,29 @@ public class BillingController {
     @GetMapping("/{id}")
     public Billing getBillById(@PathVariable Long id) {
         return billingService.getBillById(id);
+    }
+
+    // ADMIN only: change an invoice's payment status
+    @PatchMapping("/{id}/payment-status")
+    public Billing updatePaymentStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> request,
+            @RequestHeader(value = "X-Authenticated-Role", required = false)
+            String role) {
+
+        if (role == null ||
+                !(role.equalsIgnoreCase("ADMIN")
+                        || role.equalsIgnoreCase("ROLE_ADMIN"))) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only ADMIN can update payment status"
+            );
+        }
+
+        return billingService.updatePaymentStatus(
+                id,
+                request.get("paymentStatus")
+        );
     }
 
     @PutMapping("/{id}")

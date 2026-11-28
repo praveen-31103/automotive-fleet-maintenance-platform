@@ -1,9 +1,11 @@
+
 package com.precisionautocare.apigateway.authorization;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -23,29 +25,29 @@ public class RoleAuthorizationFilter extends OncePerRequestFilter {
 
         String path = request.getRequestURI();
 
-        // Authentication endpoints are public
+        // Allow public authentication endpoints
         if (path.startsWith("/api/auth/")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String role = (String) request.getAttribute("role");
+        // Read role from the header provided by JwtAuthenticationFilter
+        String role = request.getHeader("X-Authenticated-Role");
 
-        // If JWT filter did not provide a role
-        if (role == null) {
+        if (role == null || role.isBlank()) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.getWriter().write("User role not found");
             return;
         }
 
-        /*
-         * CUSTOMER permissions
-         */
+        role = role.toUpperCase();
+
         if (role.equals("CUSTOMER")) {
 
             if (path.startsWith("/api/bookings")
                     || path.startsWith("/api/service-records")
-                    || path.startsWith("/api/billings")) {
+                    || path.startsWith("/api/billings")
+                    || path.startsWith("/api/vehicles")) {
 
                 filterChain.doFilter(request, response);
                 return;
@@ -53,14 +55,10 @@ public class RoleAuthorizationFilter extends OncePerRequestFilter {
 
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.getWriter().write(
-                    "CUSTOMER does not have permission for this resource"
-            );
+                    "CUSTOMER does not have permission for this resource");
             return;
         }
 
-        /*
-         * TECHNICIAN permissions
-         */
         if (role.equals("TECHNICIAN")) {
 
             if (path.startsWith("/api/bookings")
@@ -72,20 +70,15 @@ public class RoleAuthorizationFilter extends OncePerRequestFilter {
 
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.getWriter().write(
-                    "TECHNICIAN does not have permission for this resource"
-            );
+                    "TECHNICIAN does not have permission for this resource");
             return;
         }
 
-        /*
-         * ADMIN has full access
-         */
         if (role.equals("ADMIN")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // Unknown role
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.getWriter().write("Invalid user role");
     }

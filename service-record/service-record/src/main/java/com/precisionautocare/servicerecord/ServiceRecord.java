@@ -1,3 +1,4 @@
+
 package com.precisionautocare.servicerecord;
 
 import jakarta.persistence.*;
@@ -14,7 +15,12 @@ public class ServiceRecord {
     private Long bookingId;
     private String vehicleNumber;
     private String serviceType;
+
     private String technicianName;
+
+    // Login username of the technician who performed the service
+    private String technicianUsername;
+
     private String serviceStatus;
     private String remarks;
     private LocalDate serviceDate;
@@ -24,9 +30,7 @@ public class ServiceRecord {
 
     /*
      * Vehicle Maintenance Health Score
-     *
-     * These fields are calculated by the service layer
-     * and are not stored permanently in the database.
+     * These fields are calculated by the service layer.
      */
     @Transient
     private Integer maintenanceHealthScore;
@@ -77,6 +81,14 @@ public class ServiceRecord {
         this.technicianName = technicianName;
     }
 
+    public String getTechnicianUsername() {
+        return technicianUsername;
+    }
+
+    public void setTechnicianUsername(String technicianUsername) {
+        this.technicianUsername = technicianUsername;
+    }
+
     public String getServiceStatus() {
         return serviceStatus;
     }
@@ -123,9 +135,7 @@ public class ServiceRecord {
 
     public void setMaintenanceHealthScore(
             Integer maintenanceHealthScore) {
-
-        this.maintenanceHealthScore =
-                maintenanceHealthScore;
+        this.maintenanceHealthScore = maintenanceHealthScore;
     }
 
     public String getMaintenanceHealthStatus() {
@@ -134,8 +144,6 @@ public class ServiceRecord {
 
     public void setMaintenanceHealthStatus(
             String maintenanceHealthStatus) {
-
-        this.maintenanceHealthStatus =
-                maintenanceHealthStatus;
+        this.maintenanceHealthStatus = maintenanceHealthStatus;
     }
 }
